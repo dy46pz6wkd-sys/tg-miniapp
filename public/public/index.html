@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--tg-theme-bg-color, #ffffff);
+      color: var(--tg-theme-text-color, #000000);
+      padding: 16px;
+      min-height: 100vh;
+    }
+    .card {
+      background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .user-name { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+    .user-id { font-size: 14px; opacity: 0.7; }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #ffffff);
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:active { opacity: 0.8; }
+    #result { margin-top: 16px; font-size: 14px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="user-name" id="user-name">Загрузка...</div>
+    <div class="user-id" id="user-id"></div>
+  </div>
+  <button id="auth-btn">Проверить на сервере</button>
+  <div id="result"></div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const user = tg.initDataUnsafe?.user;
+    if (user) {
+      document.getElementById('user-name').textContent =
+        `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Без имени';
+      document.getElementById('user-id').textContent = `ID: ${user.id}`;
+    }
+
+    document.getElementById('auth-btn').addEventListener('click', async () => {
+      const resultEl = document.getElementById('result');
+      resultEl.textContent = 'Отправка...';
+
+      try {
+        const res = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData: tg.initData })
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+          resultEl.textContent = `✅ Сервер подтвердил: ${data.user.first_name} (ID: ${data.user.id})`;
+          tg.HapticFeedback.notificationOccurred('success');
+        } else {
+          resultEl.textContent = `❌ Ошибка: ${data.error}`;
+          tg.HapticFeedback.notificationOccurred('error');
+        }
+      } catch (e) {
+        resultEl.textContent = `❌ Сеть: ${e.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
