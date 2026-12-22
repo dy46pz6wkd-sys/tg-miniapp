@@ -1,0 +1,7 @@
+{
+  "name": "tg-miniapp",
+  "type": "module",
+  "dependencies": {
+    "@tma.js/init-data": "^0.0.20"
+  }
+}
