@@ -14,17 +14,26 @@ export default async function handler(req, res) {
   }
 
   try {
+    // validate возвращает объект с полем user, но в некоторых версиях
+    // может бросать исключение или возвращать кортеж — берём с запасом
     const parsed = validate(initData, BOT_TOKEN, { expiresIn: 3600 });
+
+    const data = parsed && parsed.user ? parsed : (parsed && parsed[0]) || parsed;
+
+    if (!data || !data.user) {
+      return res.status(401).json({ error: 'Не удалось разобрать данные пользователя' });
+    }
+
     res.status(200).json({
       ok: true,
       user: {
-        id: parsed.user.id,
-        first_name: parsed.user.first_name,
-        last_name: parsed.user.last_name,
-        username: parsed.user.username,
-        language_code: parsed.user.language_code
+        id: data.user.id,
+        first_name: data.user.first_name,
+        last_name: data.user.last_name,
+        username: data.user.username,
+        language_code: data.user.language_code
       },
-      auth_date: parsed.auth_date
+      auth_date: data.auth_date
     });
   } catch (err) {
     res.status(401).json({ error: err.message });
