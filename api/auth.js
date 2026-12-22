@@ -1,7 +1,6 @@
-import { createSecretKey, validate } from '@tma.js/init-data';
+import { validate } from '@tma.js/init-data-node';
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
-const secretKey = await createSecretKey(BOT_TOKEN);
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -15,7 +14,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const parsed = await validate(initData, secretKey, { expiresIn: 3600 });
+    const parsed = validate(initData, BOT_TOKEN, { expiresIn: 3600 });
     res.status(200).json({
       ok: true,
       user: {
