@@ -3,84 +3,363 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mini App</title>
+  <title>QuestFlow</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--tg-theme-bg-color, #ffffff);
-      color: var(--tg-theme-text-color, #000000);
-      padding: 16px;
-      min-height: 100vh;
+      background: var(--tg-theme-bg-color, #f5f6f8);
+      color: var(--tg-theme-text-color, #111);
+      padding: 12px; min-height: 100vh; padding-bottom: 30px;
     }
-    .card {
-      background: var(--tg-theme-secondary-bg-color, #f0f0f0);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 12px;
+    .top {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--tg-theme-secondary-bg-color, #fff);
+      border-radius: 12px; padding: 14px; margin-bottom: 10px;
     }
-    .user-name { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
-    .user-id { font-size: 14px; opacity: 0.7; }
-    button {
-      width: 100%;
-      padding: 14px;
-      border: none;
-      border-radius: 10px;
+    .points { font-size: 24px; font-weight: 700; }
+    .points small { font-size: 13px; opacity: 0.6; font-weight: 400; }
+    .level { font-size: 13px; opacity: 0.7; }
+    .user { font-size: 13px; opacity: 0.7; text-align: right; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab {
+      flex: 1; padding: 10px; text-align: center; border-radius: 8px;
+      background: var(--tg-theme-secondary-bg-color, #fff);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      border: 1px solid rgba(128,128,128,0.15);
+    }
+    .tab.active {
       background: var(--tg-theme-button-color, #2481cc);
-      color: var(--tg-theme-button-text-color, #ffffff);
-      font-size: 16px;
-      font-weight: 500;
-      cursor: pointer;
+      color: var(--tg-theme-button-text-color, #fff);
+      border-color: transparent;
     }
-    button:active { opacity: 0.8; }
-    #result { margin-top: 16px; font-size: 14px; white-space: pre-wrap; }
+    .panel { display: none; } .panel.active { display: block; }
+
+    .card {
+      background: var(--tg-theme-secondary-bg-color, #fff);
+      border-radius: 12px; padding: 14px; margin-bottom: 10px;
+    }
+    .quest {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid rgba(128,128,128,0.12);
+    }
+    .quest:last-child { border-bottom: none; }
+    .quest-title { font-size: 14px; font-weight: 600; }
+    .quest-desc { font-size: 12px; opacity: 0.7; }
+    .quest-reward { font-size: 13px; color: #10b981; font-weight: 600; }
+    .quest-btn {
+      padding: 8px 14px; border: none; border-radius: 8px;
+      background: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #fff);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .quest-btn:disabled { opacity: 0.5; cursor: default; }
+
+    .game-area { text-align: center; padding: 20px; }
+    .game-target {
+      width: 100px; height: 100px; border-radius: 50%;
+      background: var(--tg-theme-button-color, #2481cc);
+      margin: 20px auto; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 20px; font-weight: 700;
+      user-select: none;
+    }
+    .game-target:active { transform: scale(0.95); }
+    .game-result { font-size: 16px; font-weight: 600; margin-top: 10px; }
+
+    .game-row { display: flex; gap: 8px; margin-top: 10px; }
+    .game-row input {
+      flex: 1; padding: 10px; border-radius: 8px;
+      border: 1px solid rgba(128,128,128,0.2);
+      background: var(--tg-theme-bg-color, #fff);
+      color: var(--tg-theme-text-color, #111);
+      font-size: 13px;
+    }
+    .game-btn {
+      padding: 10px 14px; border: none; border-radius: 8px;
+      background: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #fff);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.85); color: #fff; padding: 10px 18px;
+      border-radius: 8px; font-size: 14px; opacity: 0; transition: 0.3s;
+      pointer-events: none; z-index: 100;
+    }
+    #toast.show { opacity: 1; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="user-name" id="user-name">Загрузка...</div>
-    <div class="user-id" id="user-id"></div>
+  <div class="top">
+    <div>
+      <div class="points"><span id="points">0</span> <small>очков</small></div>
+      <div class="level">Уровень <span id="level">1</span> · 🔥 <span id="streak">0</span></div>
+    </div>
+    <div class="user" id="user">—</div>
   </div>
-  <button id="auth-btn">Проверить на сервере</button>
-  <div id="result"></div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="quests">Квесты</div>
+    <div class="tab" data-tab="game">Игра</div>
+    <div class="tab" data-tab="profile">Профиль</div>
+  </div>
+
+  <div class="panel active" id="panel-quests">
+    <div class="card" id="quests-list">Загрузка...</div>
+  </div>
+
+  <div class="panel" id="panel-game">
+    <div class="card">
+      <div class="game-area">
+        <div style="font-size:16px;font-weight:600;">Реакция</div>
+        <div style="font-size:13px;opacity:0.7;margin-top:4px;">Кликай по кругу за 3 секунды</div>
+        <div class="game-target" id="game-target">GO</div>
+        <div class="game-result" id="game-result">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-profile">
+    <div class="card" id="profile-card">Загрузка...</div>
+
+    <div class="card" id="streak-card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px;">🔥 Ежедневный стрик</div>
+      <div id="streak-info">Загрузка...</div>
+    </div>
+
+    <div class="card" id="ref-card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px;">🤝 Пригласить друзей</div>
+      <div id="ref-info">Загрузка...</div>
+      <div class="game-row">
+        <input type="text" id="ref-link" readonly style="font-size:12px;">
+        <button class="game-btn" id="copy-ref-btn">Копировать</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
 
   <script>
     const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
+    tg.ready(); tg.expand();
 
     const user = tg.initDataUnsafe?.user;
-    if (user) {
-      document.getElementById('user-name').textContent =
-        `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Без имени';
-      document.getElementById('user-id').textContent = `ID: ${user.id}`;
+    if (user) document.getElementById('user').textContent =
+      `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Гость';
+
+    let state = { points: 0, level: 1, streak: 0 };
+
+    function api(path, method = 'GET', body = null) {
+      const opts = { method, headers: { 'x-telegram-init-data': tg.initData } };
+      if (body) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      return fetch(path, opts).then(async r => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+        return data;
+      });
     }
 
-    document.getElementById('auth-btn').addEventListener('click', async () => {
-      const resultEl = document.getElementById('result');
-      resultEl.textContent = 'Отправка...';
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__toast_t);
+      window.__toast_t = setTimeout(() => el.classList.remove('show'), 2000);
+    }
 
+    function update_points(points, level) {
+      state.points = points;
+      state.level = level;
+      document.getElementById('points').textContent = points;
+      document.getElementById('level').textContent = level;
+    }
+
+    async function load_quests() {
       try {
-        const res = await fetch('/api/auth', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ initData: tg.initData })
-        });
+        const res = await api('/api/quests');
+        update_points(res.points, res.level);
+        render_quests(res.quests);
+      } catch (e) { toast('❌ ' + e.message); }
+    }
 
-        const data = await res.json();
+    function render_quests(quests) {
+      const box = document.getElementById('quests-list');
+      box.innerHTML = '';
+      quests.forEach(q => {
+        const div = document.createElement('div');
+        div.className = 'quest';
+        div.innerHTML = `
+          <div>
+            <div class="quest-title">${q.title}</div>
+            <div class="quest-desc">${q.description}</div>
+            <div class="quest-reward">+${q.reward} очков</div>
+          </div>
+          <button class="quest-btn" data-quest="${q.id}" ${q.done ? 'disabled' : ''}>
+            ${q.done ? 'Готово' : 'Забрать'}
+          </button>
+        `;
+        box.appendChild(div);
+      });
+      box.querySelectorAll('[data-quest]').forEach(btn => {
+        btn.addEventListener('click', () => claim_quest(btn.dataset.quest));
+      });
+    }
 
-        if (res.ok) {
-          resultEl.textContent = `✅ Сервер подтвердил: ${data.user.first_name} (ID: ${data.user.id})`;
-          tg.HapticFeedback.notificationOccurred('success');
-        } else {
-          resultEl.textContent = `❌ Ошибка: ${data.error}`;
-          tg.HapticFeedback.notificationOccurred('error');
-        }
-      } catch (e) {
-        resultEl.textContent = `❌ Сеть: ${e.message}`;
-      }
+    async function claim_quest(quest_id) {
+      try {
+        const res = await api('/api/quests', 'POST', { quest_id });
+        update_points(res.points, res.level);
+        toast('✅ +' + res.reward + ' очков');
+        load_quests();
+      } catch (e) { toast('❌ ' + e.message); }
+    }
+
+    let game_hits = 0;
+    let game_timer = null;
+    let game_active = false;
+
+    document.getElementById('game-target').addEventListener('click', () => {
+      if (!game_active) return;
+      game_hits += 1;
+      document.getElementById('game-target').textContent = game_hits;
     });
+
+    document.getElementById('panel-game').addEventListener('click', () => {
+      if (game_active) return;
+      game_hits = 0;
+      game_active = true;
+      document.getElementById('game-result').textContent = 'Игра началась...';
+      document.getElementById('game-target').textContent = '0';
+
+      game_timer = setTimeout(async () => {
+        game_active = false;
+        try {
+          const res = await api('/api/game', 'POST', { hits: game_hits });
+          update_points(res.points, res.level);
+          document.getElementById('game-result').textContent =
+            `Попаданий: ${game_hits} · +${res.earned} очков`;
+          toast('✅ +' + res.earned + ' очков');
+        } catch (e) {
+          document.getElementById('game-result').textContent = 'Ошибка: ' + e.message;
+        }
+      }, 3000);
+    });
+
+    async function load_profile() {
+      try {
+        const res = await api('/api/profile');
+        update_points(res.points, res.level);
+        document.getElementById('streak').textContent = res.streak;
+        const box = document.getElementById('profile-card');
+        box.innerHTML = `
+          <div style="font-size:14px;font-weight:600;margin-bottom:8px;">Статистика</div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;">
+            <span>Очков</span><span>${res.points}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;">
+            <span>Уровень</span><span>${res.level}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;">
+            <span>Квестов выполнено</span><span>${res.quests_completed}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 0;">
+            <span>Игр сыграно</span><span>${res.games_played}</span>
+          </div>
+          <div style="font-size:14px;font-weight:600;margin-top:12px;margin-bottom:8px;">Достижения</div>
+          <div>${res.achievements.map(a => `<div style="padding:4px 0;">🏆 ${a.title}</div>`).join('') || '<div style="opacity:0.7;">Пока нет</div>'}</div>
+        `;
+      } catch (e) { toast('❌ ' + e.message); }
+    }
+
+    async function load_streak_info() {
+      try {
+        const res = await api('/api/profile');
+        document.getElementById('streak').textContent = res.streak;
+        document.getElementById('streak-info').innerHTML = `
+          <div style="display:flex;justify-content:space-between;padding:4px 0;">
+            <span>Текущий стрик</span><span>🔥 ${res.streak} дн.</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0;">
+            <span>Лучший стрик</span><span>${res.streak_best} дн.</span>
+          </div>
+          <div style="font-size:12px;opacity:0.7;margin-top:6px;">
+            Заходи каждый день. Награда растёт: 5, 10, 15 очков... Бонусы на 3, 7, 14, 30 день.
+          </div>
+        `;
+      } catch (e) { console.error(e); }
+    }
+
+    async function load_referral() {
+      try {
+        const res = await api('/api/referral');
+        document.getElementById('ref-link').value = res.link;
+        document.getElementById('ref-info').innerHTML = `
+          <div style="display:flex;justify-content:space-between;padding:4px 0;">
+            <span>Приглашено</span><span>${res.invited_count}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0;">
+            <span>Заработано с рефералов</span><span>${res.ref_earned} очков</span>
+          </div>
+          <div style="font-size:12px;opacity:0.7;margin-top:6px;">
+            Ты получаешь 10% от очков каждого приглашённого друга.
+          </div>
+        `;
+      } catch (e) { toast('❌ ' + e.message); }
+    }
+
+    document.getElementById('copy-ref-btn').addEventListener('click', () => {
+      const input = document.getElementById('ref-link');
+      input.select();
+      input.setSelectionRange(0, 99999);
+      navigator.clipboard.writeText(input.value).then(() => {
+        toast('✅ Ссылка скопирована');
+        tg.HapticFeedback.notificationOccurred('success');
+      }).catch(() => toast('Скопируй вручную'));
+    });
+
+    async function process_streak() {
+      try {
+        const res = await api('/api/streak', 'POST');
+        if (!res.already_claimed) {
+          toast(`🔥 Стрик ${res.streak} дн. · +${res.reward} очков` +
+                (res.milestone ? ` (бонус +${res.milestone})` : ''));
+        }
+        document.getElementById('streak').textContent = res.streak;
+        update_points(res.points, res.level);
+      } catch (e) { console.error(e); }
+    }
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+        if (tab.dataset.tab === 'profile') {
+          load_profile();
+          load_streak_info();
+          load_referral();
+        }
+        if (tab.dataset.tab === 'quests') load_quests();
+      });
+    });
+
+    load_quests();
+    process_streak();
+
+    const start_param = tg.initDataUnsafe?.start_param;
+    if (start_param && start_param.startsWith('ref_')) {
+      api('/api/referral', 'POST', { ref_code: start_param.slice(4) })
+        .then(() => load_profile())
+        .catch(() => {});
+    }
   </script>
 </body>
 </html>
